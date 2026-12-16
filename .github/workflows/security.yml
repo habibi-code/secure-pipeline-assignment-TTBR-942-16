@@ -77,3 +77,54 @@ jobs:
           framework: terraform
           soft_fail: false
           output_format: cli
+
+  hard-gate:
+    name: Hard Gate (CRITICAL-HIGH)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t secure-app:${{ github.sha }} .
+
+      - name: Trivy Hard Gate
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'image'
+          image-ref: secure-app:${{ github.sha }}
+          scanners: 'vuln'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          ignore-unfixed: false
+          trivyignores: '.trivyignore.yaml'
+          format: 'table'
+
+  soft-gate:
+    name: Soft Gate (MEDIUM-LOW)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t secure-app:${{ github.sha }} .
+
+      - name: Trivy Soft Gate
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: 'image'
+          image-ref: secure-app:${{ github.sha }}
+          scanners: 'vuln'
+          severity: 'MEDIUM,LOW'
+          exit-code: '0'
+          ignore-unfixed: false
+          trivyignores: '.trivyignore.yaml'
+          format: 'json'
+          output: 'trivy-soft-report.json'
+
+      - name: Upload security report
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-soft-report
+          path: trivy-soft-report.json

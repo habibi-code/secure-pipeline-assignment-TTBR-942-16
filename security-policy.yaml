@@ -1,0 +1,13 @@
+policy:
+  fail_on:
+    - severity: CRITICAL
+    - severity: HIGH
+
+  warn_on:
+    - severity: MEDIUM
+    - severity: LOW
+
+  ignore:
+    - cve_id: CVE-2021-23337
+      reason: "Temporary lab exception for remediated Lodash vulnerability"
+      expires: "2027-01-15"

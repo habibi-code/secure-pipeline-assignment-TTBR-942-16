@@ -1,0 +1,4 @@
+vulnerabilities:
+  - id: CVE-2021-23337
+    statement: "Temporary lab exception for remediated Lodash vulnerability"
+    expired_at: 2027-01-15
