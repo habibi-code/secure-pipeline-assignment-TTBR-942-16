@@ -23,18 +23,23 @@ jobs:
         run: |
           docker run --rm \
             -v "$PWD:/repo:ro" \
-            zricethezav/gitleaks:v8.30.1 \
+            ghcr.io/gitleaks/gitleaks:v8.30.1 \
             dir --redact --verbose /repo
 
   semgrep:
     name: Semgrep SAST Scan
     runs-on: ubuntu-latest
 
-    container:
-      image: semgrep/semgrep
-
     steps:
       - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Semgrep
+        run: python -m pip install semgrep==1.188.0
 
       - name: Run Semgrep
         run: |
@@ -44,7 +49,6 @@ jobs:
             --config .semgrep.yml \
             --error \
             --metrics=off .
-
   trivy:
     name: Trivy SCA Scan
     runs-on: ubuntu-latest
@@ -128,3 +132,81 @@ jobs:
         with:
           name: trivy-soft-report
           path: trivy-soft-report.json
+
+  build:
+    name: Build Application
+    needs: [gitleaks, semgrep, trivy, checkov, hard-gate, soft-gate]
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build application image
+        run: docker build -t secure-app:ci .
+
+      - name: Save Docker image
+        run: docker save secure-app:ci -o secure-app.tar
+
+      - name: Upload Docker image
+        uses: actions/upload-artifact@v4
+        with:
+          name: secure-app-image
+          path: secure-app.tar
+          retention-days: 7
+
+  dast-scan:
+    name: OWASP ZAP DAST Scan
+    needs: build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download application image
+        uses: actions/download-artifact@v4
+        with:
+          name: secure-app-image
+
+      - name: Load Docker image
+        run: docker load -i secure-app.tar
+
+      - name: Start staging application
+        run: |
+          docker network create security-lab
+          docker run -d \
+            --name secure-app \
+            --network security-lab \
+            -p 127.0.0.1:3000:3000 \
+            secure-app:ci
+
+      - name: Wait for application
+        run: |
+          curl --fail --retry 15 --retry-all-errors \
+            --retry-delay 2 \
+            "http://127.0.0.1:3000/user?id=1"
+
+      - name: Run OWASP ZAP Baseline Scan
+        run: |
+          mkdir -p zap-reports
+          chmod a+w zap-reports
+
+          docker run --rm \
+            --network security-lab \
+            -v "$PWD/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py \
+            -t "http://secure-app:3000/user?id=1" \
+            -r zap-report.html \
+            -J zap-report.json \
+            -I
+
+      - name: Upload ZAP security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zap-security-reports
+          path: zap-reports/
+
+      - name: Stop staging application
+        if: always()
+        run: |
+          docker rm -f secure-app || true
+          docker network rm security-lab || true
