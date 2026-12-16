@@ -1,3 +1,4 @@
+// Intentionally fake credential for security testing
 module.exports = {
-    AWS_KEY: process.env.AWS_KEY
+    AWS_KEY: "AKIAIOSFODNN7EXAMPLE"
 };
