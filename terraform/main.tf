@@ -1,12 +1,12 @@
 resource "aws_security_group" "web" {
   name        = "web-sg"
-  description = "Security group for lab testing"
+  description = "Restricted security group"
 
   ingress {
-    description = "SSH access"
+    description = "SSH from trusted private network"
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = ["10.0.0.0/24"]
   }
 }

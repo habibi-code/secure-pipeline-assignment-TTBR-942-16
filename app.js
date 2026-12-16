@@ -9,12 +9,11 @@ db.serialize(() => {
     db.run("INSERT INTO users VALUES (1, 'admin')");
 });
 
-// Intentionally vulnerable query for security testing
 app.get("/user", (req, res) => {
     const userId = req.query.id;
-    const query = "SELECT * FROM users WHERE id = " + userId;
+    const query = "SELECT * FROM users WHERE id = ?";
 
-    db.all(query, [], (err, rows) => {
+    db.all(query, [userId], (err, rows) => {
         if (err) {
             return res.status(500).send("Database error");
         }
