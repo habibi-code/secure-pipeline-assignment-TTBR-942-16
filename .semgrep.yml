@@ -1,0 +1,19 @@
+rules:
+  - id: sqlite-unsafe-query
+    languages:
+      - javascript
+    severity: ERROR
+    message: >
+      Potential SQL injection. Use parameterized
+      SQL queries instead of string concatenation.
+    metadata:
+      cwe: "CWE-89"
+      category: security
+    patterns:
+      - pattern: |
+          const $QUERY = $SQL + $INPUT;
+          ...
+          $DB.all($QUERY, ...);
+      - metavariable-regex:
+          metavariable: $SQL
+          regex: '["'']SELECT'
