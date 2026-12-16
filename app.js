@@ -1,25 +1,25 @@
 const express = require("express");
-const sqlite3 = require("sqlite3").verbose();
+const { DatabaseSync } = require("node:sqlite");
 
 const app = express();
-const db = new sqlite3.Database(":memory:");
+const db = new DatabaseSync(":memory:");
 
-db.serialize(() => {
-    db.run("CREATE TABLE users (id INTEGER, username TEXT)");
-    db.run("INSERT INTO users VALUES (1, 'admin')");
-});
+db.exec("CREATE TABLE users (id INTEGER, username TEXT)");
+db.exec("INSERT INTO users VALUES (1, 'admin')");
 
 app.get("/user", (req, res) => {
-    const userId = req.query.id;
-    const query = "SELECT * FROM users WHERE id = ?";
+    try {
+        const userId = req.query.id;
 
-    db.all(query, [userId], (err, rows) => {
-        if (err) {
-            return res.status(500).send("Database error");
-        }
+        const query = db.prepare(
+            "SELECT * FROM users WHERE id = ?"
+        );
 
+        const rows = query.all(userId);
         res.json(rows);
-    });
+    } catch (error) {
+        res.status(500).send("Database error");
+    }
 });
 
 app.listen(3000, "127.0.0.1", () => {
